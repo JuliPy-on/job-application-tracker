@@ -239,7 +239,6 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 ![Add Form](screenshots/add-form.png)
 ![Add Form](screenshots/add-form().png)
 *Smart form with clipboard paste feature*
-```
 
 ---
 
