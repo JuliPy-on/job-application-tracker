@@ -23,15 +23,6 @@
 
 ---
 
-## 🖼️ Screenshots
-
-### Dashboard
-*Main page showing all applications with statistics*
-
-### Add Application
-*Smart form with clipboard paste feature*
-
----
 
 ## 🚀 Getting Started
 
