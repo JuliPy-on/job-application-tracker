@@ -1,0 +1,106 @@
+{% extends 'tracker/base.html' %}
+
+{% block title %}My Applications{% endblock %}
+
+{% block content %}
+<!-- Statistics cards -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card stat-card">
+            <div class="card-body">
+                <h6 class="card-subtitle mb-2 text-muted">Total Applications</h6>
+                <h2 class="card-title">{{ total_jobs }}</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stat-card" style="border-left-color: #ffc107;">
+            <div class="card-body">
+                <h6 class="card-subtitle mb-2 text-muted">Applied</h6>
+                <h2 class="card-title">{{ applied }}</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stat-card" style="border-left-color: #28a745;">
+            <div class="card-body">
+                <h6 class="card-subtitle mb-2 text-muted">Interviews</h6>
+                <h2 class="card-title">{{ interview }}</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stat-card" style="border-left-color: #17a2b8;">
+            <div class="card-body">
+                <h6 class="card-subtitle mb-2 text-muted">Offers</h6>
+                <h2 class="card-title">{{ offers }}</h2>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Applications list -->
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">All Applications</h5>
+    </div>
+    <div class="card-body">
+        {% if jobs %}
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Position</th>
+                        <th>Company</th>
+                        <th>Status</th>
+                        <th>Applied Date</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for job in jobs %}
+                    <tr>
+                        <td><strong>{{ job.position }}</strong></td>
+                        <td>{{ job.company }}</td>
+                        <td>
+                            {% if job.status == 'applied' %}
+                                <span class="badge bg-warning">{{ job.get_status_display }}</span>
+                            {% elif job.status == 'viewed' %}
+                                <span class="badge bg-info">{{ job.get_status_display }}</span>
+                            {% elif job.status == 'interview' %}
+                                <span class="badge bg-success">{{ job.get_status_display }}</span>
+                            {% elif job.status == 'offer' %}
+                                <span class="badge bg-primary">{{ job.get_status_display }}</span>
+                            {% else %}
+                                <span class="badge bg-danger">{{ job.get_status_display }}</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ job.applied_date|date:"M d, Y" }}</td>
+                        <td>
+                            {% if job.url %}
+                            <a href="{{ job.url }}" target="_blank" class="btn btn-sm btn-outline-primary">🔗</a>
+                            {% endif %}
+                            <a href="{% url 'job_update' job.pk %}" class="btn btn-sm btn-outline-secondary">✏️</a>
+                            <a href="{% url 'job_delete' job.pk %}" class="btn btn-sm btn-outline-danger">🗑️</a>
+                        </td>
+                    </tr>
+                    {% if job.notes %}
+                    <tr>
+                        <td colspan="5" class="text-muted">
+                            <small>📝 {{ job.notes }}</small>
+                        </td>
+                    </tr>
+                    {% endif %}
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="text-center py-5">
+            <p class="text-muted">No applications yet</p>
+            <a href="{% url 'job_create' %}" class="btn btn-primary">Add your first application</a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

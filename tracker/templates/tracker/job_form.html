@@ -1,0 +1,216 @@
+{% extends 'tracker/base.html' %}
+
+{% block title %}{% if job %}Edit{% else %}Add{% endif %} Application{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">{% if job %}Edit Application{% else %}Add New Application{% endif %}</h5>
+            </div>
+            <div class="card-body">
+                <!-- Smart Paste Helper -->
+                <!-- Умный помощник для вставки -->
+                {% if not job %}
+                <div class="alert alert-info mb-4">
+                    <h6 class="alert-heading">💡 Quick Tip: Auto-fill from clipboard</h6>
+                    <ol class="mb-2">
+                        <li>Open the job posting in your browser</li>
+                        <li>Select all text (Cmd+A / Ctrl+A) or select the required text manually</li>
+                        <li>Copy (Cmd+C / Ctrl+C)</li>
+                        <li>Click the button below ↓</li>
+                    </ol>
+                    <button type="button" class="btn btn-sm btn-primary" id="smartPasteBtn">
+                        📋 Paste Job Info from Clipboard
+                    </button>
+                    <div id="pasteResult" class="mt-2"></div>
+                </div>
+                {% endif %}
+
+                <form method="post" id="jobForm">
+                    {% csrf_token %}
+                    
+                    <div class="mb-3">
+                        <label for="company" class="form-label">Company *</label>
+                        <input type="text" class="form-control" id="company" name="company" 
+                               value="{% if job %}{{ job.company }}{% endif %}" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="position" class="form-label">Position *</label>
+                        <input type="text" class="form-control" id="position" name="position" 
+                               value="{% if job %}{{ job.position }}{% endif %}" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="url" class="form-label">Job Posting URL</label>
+                        <input type="url" class="form-control" id="url" name="url" 
+                               value="{% if job %}{{ job.url }}{% endif %}" 
+                               placeholder="https://...">
+                        <small class="text-muted">Optional: paste the job posting URL</small>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="status" class="form-label">Status *</label>
+                        <select class="form-select" id="status" name="status" required>
+                            <option value="applied" {% if job and job.status == 'applied' %}selected{% endif %}>Applied</option>
+                            <option value="viewed" {% if job and job.status == 'viewed' %}selected{% endif %}>Viewed</option>
+                            <option value="interview" {% if job and job.status == 'interview' %}selected{% endif %}>Interview</option>
+                            <option value="offer" {% if job and job.status == 'offer' %}selected{% endif %}>Offer</option>
+                            <option value="rejected" {% if job and job.status == 'rejected' %}selected{% endif %}>Rejected</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="notes" class="form-label">Notes</label>
+                        <textarea class="form-control" id="notes" name="notes" rows="3" 
+                                  placeholder="Requirements, impressions, contacts...">{% if job %}{{ job.notes }}{% endif %}</textarea>
+                    </div>
+
+                    <div class="d-flex justify-content-between">
+                        <a href="{% url 'job_list' %}" class="btn btn-secondary">Cancel</a>
+                        <button type="submit" class="btn btn-primary">
+                            {% if job %}Save Changes{% else %}Add Application{% endif %}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.getElementById('smartPasteBtn')?.addEventListener('click', async function() {
+    const resultDiv = document.getElementById('pasteResult');
+    resultDiv.innerHTML = '<div class="spinner-border spinner-border-sm" role="status"><span class="visually-hidden">Loading...</span></div> Reading clipboard...';
+    
+    try {
+        // Read from clipboard, Считать данные из буфера обмена
+        const text = await navigator.clipboard.readText();
+        
+        if (!text || text.trim().length < 10) {
+            showResult('⚠️ Clipboard is empty or too short. Please copy the job posting first.', 'warning');
+            return;
+        }
+        
+        // Extract job info using smart patterns, Извлечь информацию о вакансии с помощью умных шаблонов
+        const jobInfo = extractJobInfo(text);
+        
+        if (jobInfo.position || jobInfo.company) {
+            // Fill the form, Заполнить форму
+            if (jobInfo.company) {
+                document.getElementById('company').value = jobInfo.company;
+            }
+            if (jobInfo.position) {
+                document.getElementById('position').value = jobInfo.position;
+            }
+            if (jobInfo.url) {
+                document.getElementById('url').value = jobInfo.url;
+            }
+            
+            let message = '✅ Successfully extracted: ';
+            if (jobInfo.position && jobInfo.company) {
+                message += `<strong>${jobInfo.position}</strong> at <strong>${jobInfo.company}</strong>`;
+            } else if (jobInfo.position) {
+                message += `Position: <strong>${jobInfo.position}</strong>`;
+            } else if (jobInfo.company) {
+                message += `Company: <strong>${jobInfo.company}</strong>`;
+            }
+            
+            showResult(message, 'success');
+        } else {
+            showResult('⚠️ Could not extract job info automatically. Please fill in manually.', 'warning');
+        }
+        
+    } catch (err) {
+        console.error('Clipboard error:', err);
+        showResult('❌ Could not read clipboard. Make sure you copied the job posting text first.', 'danger');
+    }
+});
+
+function extractJobInfo(text) {
+    const lines = text.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+    let position = '';
+    let company = '';
+    let url = '';
+    
+    // Extract URL if present, Извлечь URL, если он присутствует
+    const urlMatch = text.match(/(https?:\/\/[^\s]+)/);
+    if (urlMatch) {
+        url = urlMatch[1];
+    }
+    
+    // Common patterns for job titles (usually in first few lines), Распространённые шаблоны названий вакансий (обычно в первых строках)
+    const jobTitleKeywords = ['developer', 'engineer', 'designer', 'manager', 'analyst', 'specialist', 'coordinator', 'lead', 'senior', 'junior', 'intern', 'consultant'];
+    
+    // Look for position in first 10 lines, Искать должность в первых 10 строках
+    for (let i = 0; i < Math.min(10, lines.length); i++) {
+        const line = lines[i].toLowerCase();
+        
+        // Skip very short lines, Пропускать очень короткие строки
+        if (lines[i].length < 5) continue;
+        
+        // Check if line contains job title keywords, Проверить, содержит ли строка ключевые слова названия должности
+        if (!position && jobTitleKeywords.some(keyword => line.includes(keyword))) {
+            // Clean up the line, Очистить строку
+            position = lines[i]
+                .replace(/\s+/g, ' ')
+                .replace(/[·•]/g, '')
+                .trim();
+            
+            // Limit length, Ограничить длину
+            if (position.length > 100) {
+                position = position.substring(0, 100);
+            }
+        }
+    }
+    
+    // Look for company name, Искать название компании
+    // Common patterns: "at Company", "Company is hiring", etc.  Распространённые шаблоны: «at Company», «Company is hiring» и т.д.
+    const companyPatterns = [
+        /(?:at|@)\s+([A-Z][^\n•·]{2,50}?)(?:\s*[-–—|]|\s*\n)/,
+        /([A-Z][a-zA-Z\s&.]{2,50}?)\s+(?:is hiring|hiring|seeks|looking for)/i,
+        /Company:\s*([^\n]+)/i,
+        /Employer:\s*([^\n]+)/i,
+    ];
+    
+    for (const pattern of companyPatterns) {
+        const match = text.match(pattern);
+        if (match && match[1]) {
+            company = match[1].trim();
+            break;
+        }
+    }
+    
+    // If no company found, try to get from second or third line (common pattern), Если компания не найдена, попробовать взять её из второй или третьей строки (распространённый шаблон)
+    if (!company) {
+        for (let i = 1; i < Math.min(5, lines.length); i++) {
+            const line = lines[i];
+            // Company names often start with capital letter and are 2-40 chars, Названия компаний часто начинаются с заглавной буквы и имеют длину от 2 до 40 символов
+            if (/^[A-Z][a-zA-Z\s&.,'-]{2,40}$/.test(line) && !jobTitleKeywords.some(k => line.toLowerCase().includes(k))) {
+                company = line;
+                break;
+            }
+        }
+    }
+    
+    return {
+        position: position || '',
+        company: company || '',
+        url: url || ''
+    };
+}
+
+function showResult(message, type) {
+    const resultDiv = document.getElementById('pasteResult');
+    resultDiv.innerHTML = `<div class="alert alert-${type} mb-0 mt-2">${message}</div>`;
+    
+    if (type === 'success') {
+        setTimeout(() => {
+            resultDiv.innerHTML = '';
+        }, 5000);
+    }
+}
+</script>
+{% endblock %}
